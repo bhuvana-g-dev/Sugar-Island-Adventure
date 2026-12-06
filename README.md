@@ -2,7 +2,7 @@
 
 A 3D platformer that runs in the browser. Explore the island, jump across the course, collect all 8 stars and reach the golden gate.
 
-**Play it live:** https://bhuvana-g-dev.github.io/
+**Play it live:** [https://sugarisland.vercel.app/]
 
 <!-- Add a screenshot or GIF here: ![Sugar Island Adventure](screenshot.png) -->
 

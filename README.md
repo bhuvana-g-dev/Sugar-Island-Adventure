@@ -15,15 +15,15 @@ A 3D platformer that runs in the browser. Explore the island, jump across the co
 
 ## Controls
 
-| Action | Keys |
-| --- | --- |
-| Move | `W` `A` `S` `D` or arrow keys |
-| Jump | `Space` |
-| Walk (slower) | `Shift` |
-| Rotate camera | Drag with the mouse, or `Q` / `E` |
-| Restart | `R` |
+| Action | Desktop | Mobile / Touch |
+| --- | --- | --- |
+| Move | `W` `A` `S` `D` or arrow keys | Drag the left virtual joystick (tilt slightly to walk, push fully to run) |
+| Jump | `Space` | Tap the **▲ JUMP** button |
+| Walk (slower) | `Shift` | Tilt joystick partway |
+| Rotate camera | Drag with the mouse, or `Q` / `E` | Drag anywhere on the screen |
+| Restart | `R` or Restart button | Tap the **Restart** button |
 
-Keyboard and mouse only. There are no touch controls yet, so use a desktop browser.
+Supports both desktop (keyboard + mouse) and mobile touch controls (multi-touch joystick, jump, and camera drag).
 
 ## Features
 
@@ -31,6 +31,7 @@ Keyboard and mouse only. There are no touch controls yet, so use a desktop brows
 - Checkpoints and a level-complete screen with a "Play again" button
 - Sound effects generated in code with the Web Audio API
 - Light and dark interface that follows your system theme
+- Multi-touch mobile controls (virtual analog joystick, jump button, and screen-drag camera) with responsive portrait/landscape framing
 - No external assets: textures are drawn in code on a canvas
 
 ## Tech

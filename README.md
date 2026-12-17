@@ -65,5 +65,3 @@ No install or build step.
 Built by **Bhuvaneshwari G**.
 - GitHub: [@bhuvana-g-dev](https://github.com/bhuvana-g-dev)
 - Portfolio: https://bhuvana.dev
-
-

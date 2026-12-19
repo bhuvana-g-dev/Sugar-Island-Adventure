@@ -136,6 +136,25 @@ export function buildLevelScene(T, scene, levelData, materials) {
   }
 
   function addPlanks(cx, cz, w, d, top, matMain, matAlt) {
+    const alongX = w > d * 1.15;
+    if (alongX) {
+      const n = Math.max(1, Math.round(w / 0.5));
+      const pw = w / n;
+      const plankGeo = trackGeo(new T.BoxGeometry(pw * 0.92, 0.16, d));
+      for (let i = 0; i < n; i++) {
+        addMesh(plankGeo, i % 2 ? matMain : matAlt, cx - w / 2 + pw * (i + 0.5), top - 0.08, cz);
+      }
+      const k = Math.max(1, Math.round(w / 3));
+      const railGeo = trackGeo(new T.BoxGeometry(w, 0.08, 0.08));
+      const postGeo = trackGeo(new T.CylinderGeometry(0.06, 0.06, top + 3.95, 6));
+      for (const s of [-1, 1]) {
+        addMesh(railGeo, mats.cream, cx, top + 0.75, cz + (s * d) / 2);
+        for (let j = 0; j <= k; j++) {
+          addMesh(postGeo, mats.woodD, cx - w / 2 + (w * j) / k, (top + 0.75 - 3.2) / 2, cz + (s * d) / 2);
+        }
+      }
+      return;
+    }
     const n = Math.max(1, Math.round(d / 0.5));
     const pd = d / n;
     const plankGeo = trackGeo(new T.BoxGeometry(w, 0.16, pd * 0.92));
@@ -201,7 +220,8 @@ export function buildLevelScene(T, scene, levelData, materials) {
         const c = addMesh(logGeo, i % 2 ? mats.wood : mats.accent, 0, -0.4, zOff, g);
         c.rotation.z = PI / 2;
       }
-      moverVisuals.push({ pRef: p, group: g });
+      const idx = levelData.platforms.indexOf(p);
+      moverVisuals.push({ idx, group: g });
     } else if (p.type === 'crumble') {
       const g = new T.Group();
       g.position.set(p.x, p.top, p.z);
@@ -211,14 +231,16 @@ export function buildLevelScene(T, scene, levelData, materials) {
         ? trackGeo(new T.CylinderGeometry(r, r * 0.85, 0.45, 9))
         : trackGeo(new T.BoxGeometry((p.hw || 1.8) * 2, 0.45, (p.hd || 1.8) * 2));
       const m = addMesh(geo, mats.crumble, 0, -0.22, 0, g);
-      crumbleVisuals.push({ pRef: p, group: g, mesh: m, baseY: p.top });
+      const idx = levelData.platforms.indexOf(p);
+      crumbleVisuals.push({ idx, group: g, mesh: m, baseY: p.top });
     } else if (p.type === 'timed') {
       const hw = p.hw || 1.8;
       const hd = p.hd || 1.8;
       const geo = trackGeo(new T.BoxGeometry(hw * 2, 0.36, hd * 2));
       const mat = trackMat(mats.timed.clone());
       const m = addMesh(geo, mat, p.x, p.top - 0.18, p.z);
-      timedVisuals.push({ pRef: p, mesh: m, mat });
+      const idx = levelData.platforms.indexOf(p);
+      timedVisuals.push({ idx, mesh: m, mat });
     } else if (p.type === 'ice') {
       const hw = p.hw || 2;
       const hd = p.hd || 4;
@@ -228,11 +250,21 @@ export function buildLevelScene(T, scene, levelData, materials) {
       const hw = p.hw || 1.8;
       const hd = p.hd || 4;
       addMesh(trackGeo(new T.BoxGeometry(hw * 2, 0.4, hd * 2)), mats.conveyor, p.x, p.top - 0.2, p.z);
-      const stripes = Math.max(3, Math.round(hd));
-      const stripeGeo = trackGeo(new T.BoxGeometry(hw * 1.4, 0.04, 0.28));
-      for (let i = 0; i < stripes; i++) {
-        const zOff = -hd + 0.7 + (i * (hd * 2 - 1.4)) / Math.max(1, stripes - 1);
-        addMesh(stripeGeo, mats.stripe, p.x, p.top + 0.01, p.z + zOff);
+      const alongX = Math.abs(p.dirX || 0) > Math.abs(p.dirZ || 0);
+      if (alongX) {
+        const stripes = Math.max(3, Math.round(hw));
+        const stripeGeo = trackGeo(new T.BoxGeometry(0.28, 0.04, hd * 1.4));
+        for (let i = 0; i < stripes; i++) {
+          const xOff = -hw + 0.7 + (i * (hw * 2 - 1.4)) / Math.max(1, stripes - 1);
+          addMesh(stripeGeo, mats.stripe, p.x + xOff, p.top + 0.01, p.z);
+        }
+      } else {
+        const stripes = Math.max(3, Math.round(hd));
+        const stripeGeo = trackGeo(new T.BoxGeometry(hw * 1.4, 0.04, 0.28));
+        for (let i = 0; i < stripes; i++) {
+          const zOff = -hd + 0.7 + (i * (hd * 2 - 1.4)) / Math.max(1, stripes - 1);
+          addMesh(stripeGeo, mats.stripe, p.x, p.top + 0.01, p.z + zOff);
+        }
       }
     } else if (p.type === 'wall') {
       const hw = p.hw || 0.4;
@@ -403,11 +435,24 @@ export function buildLevelScene(T, scene, levelData, materials) {
     root.add(r);
   });
 
-  // Far islands & clouds
+  // Compute course bounds for far islands & water centering
+  let minX = 0, maxX = 0, minZ = 0, maxZ = 0;
+  for (const p of levelData.platforms) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.z < minZ) minZ = p.z;
+    if (p.z > maxZ) maxZ = p.z;
+  }
+  const midX = (minX + maxX) / 2;
+  const midZ = (minZ + maxZ) / 2;
+
+  // Far islands & clouds (kept clear of active platforms)
   [
-    [-45, 8, -20, 6], [50, 12, -45, 7], [-55, 15, -80, 6],
-    [45, 6, -95, 5], [-30, 20, -130, 7], [60, 16, -10, 5]
+    [minX - 42, 8, midZ + 20, 6], [maxX + 44, 12, midZ - 10, 7], [minX - 48, 15, minZ - 20, 6],
+    [maxX + 40, 6, minZ - 15, 5], [midX - 28, 20, minZ - 42, 7], [maxX + 48, 16, maxZ + 12, 5]
   ].forEach(a => {
+    const tooClose = levelData.platforms.some(p => Math.hypot(p.x - a[0], p.z - a[2]) < a[3] + 16);
+    if (tooClose) return;
     const topGeo = trackGeo(new T.CylinderGeometry(a[3], a[3], 0.4, 12));
     const baseGeo = trackGeo(new T.CylinderGeometry(a[3] * 0.97, a[3] * 0.3, a[3] * 1.2, 9));
     addMesh(topGeo, mats.top, a[0], a[1] - 0.2, a[2], root, false);
@@ -424,13 +469,13 @@ export function buildLevelScene(T, scene, levelData, materials) {
       const s = addMesh(cloudGeo, cloudMat, j * 4 - 6, ((i * 7 + j) % 3) * 0.5, ((i + j) % 2) * 1.5, g, false);
       s.scale.set(0.8 + ((i + j) % 3) * 0.25, 0.55, 0.8 + ((i + j) % 2) * 0.2);
     }
-    g.position.set(((i * 37) % 240) - 120, 28 + ((i * 13) % 18), -((i * 19) % 190) + 30);
+    g.position.set(midX + ((i * 37) % 240) - 120, 28 + ((i * 13) % 18), midZ - ((i * 19) % 190) + 60);
     root.add(g);
     clouds.push(g);
   }
 
-  // Water plane (cheap vertex wave or animated offset)
-  const wg = trackGeo(new T.PlaneGeometry(420, 420, 32, 32));
+  // Water plane centered on course
+  const wg = trackGeo(new T.PlaneGeometry(680, 680, 32, 32));
   wg.rotateX(-PI / 2);
   const waterMat = trackMat(
     new T.MeshStandardMaterial({
@@ -442,7 +487,7 @@ export function buildLevelScene(T, scene, levelData, materials) {
     })
   );
   const water = new T.Mesh(wg, waterMat);
-  water.position.set(0, -3.2, -60);
+  water.position.set(midX, -3.2, midZ);
   water.receiveShadow = true;
   root.add(water);
 
@@ -541,16 +586,12 @@ export function buildLevelScene(T, scene, levelData, materials) {
 
   function syncWithSim(sim, clock, dt, reducedMotion = false) {
     for (const mv of moverVisuals) {
-      const sp = sim.plats.find(
-        p => p.bx === mv.pRef.x && p.bz === mv.pRef.z && p.type === mv.pRef.type
-      ) || sim.movers.find(p => p.bz === mv.pRef.z);
+      const sp = sim.plats[mv.idx];
       if (sp) mv.group.position.set(sp.x, sp.top, sp.z);
     }
 
     for (const cv of crumbleVisuals) {
-      const sp = sim.plats.find(
-        p => p.type === 'crumble' && p.bx === cv.pRef.x && p.bz === cv.pRef.z
-      );
+      const sp = sim.plats[cv.idx];
       if (!sp) continue;
       cv.group.visible = sp.crumbleState !== 'gone';
       if (sp.crumbleState === 'shaking' && !reducedMotion) {
@@ -561,9 +602,7 @@ export function buildLevelScene(T, scene, levelData, materials) {
     }
 
     for (const tv of timedVisuals) {
-      const sp = sim.plats.find(
-        p => p.type === 'timed' && p.bx === tv.pRef.x && p.bz === tv.pRef.z
-      );
+      const sp = sim.plats[tv.idx];
       if (!sp) continue;
       tv.mesh.visible = sp.active;
       tv.mat.opacity = sp.warning ? 0.35 + Math.abs(Math.sin(clock * 20)) * 0.5 : 0.88;
